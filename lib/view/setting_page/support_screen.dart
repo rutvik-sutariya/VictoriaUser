@@ -74,7 +74,7 @@ class _SupportScreenState extends State<SupportScreen> {
                   // Support Hours
                   _buildSupportHours(),
                 ] else ...[
-                  _buildNoDataAvailable(),
+                  Center(child: _buildNoDataAvailable()),
                 ],
               ],
             ),
@@ -663,7 +663,9 @@ class _SupportScreenState extends State<SupportScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(),
+            onPressed: () {
+              Navigator.pop(context);
+            },
             child: Text(
               'cancel'.tr,
               style: AppTextStyle.small14.copyWith(color: Colors.grey),
@@ -1110,7 +1112,9 @@ class _SupportScreenState extends State<SupportScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(),
+            onPressed:  () {
+              Navigator.pop(context);
+            },
             child: Text(
               'cancel'.tr,
               style: AppTextStyle.small14.copyWith(color: Colors.grey),

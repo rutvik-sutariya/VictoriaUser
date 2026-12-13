@@ -22,17 +22,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   // Define filter options with display keys and API values
   final List<Map<String, String>> _filterOptions = [
-    {'displayKey': 'daily', 'apiValue': 'daily'},
-    {'displayKey': 'weekly', 'apiValue': 'weekly'},
+    // {'displayKey': 'daily', 'apiValue': 'daily'},
+    // {'displayKey': 'weekly', 'apiValue': 'weekly'},
     {'displayKey': 'monthly', 'apiValue': 'monthly'},
-    {'displayKey': '3_month', 'apiValue': '3 month'},
-    {'displayKey': '6_month', 'apiValue': '6 month'},
+    // {'displayKey': '3_month', 'apiValue': '3 month'},
+    // {'displayKey': '6_month', 'apiValue': '6 month'},
     {'displayKey': 'yearly', 'apiValue': 'yearly'},
     {'displayKey': 'custom', 'apiValue': 'custom'}, // Added custom option
   ];
 
-  String _selectedFilter = "weekly";
-  String _selectedDisplayValue = "weekly";
+  String _selectedFilter = "monthly";
   DateTime? _startDate;
   DateTime? _endDate;
   bool _showCustomDatePicker = false;
@@ -279,7 +278,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         if (selectedIndex != -1) {
                           final selectedOption = _filterOptions[selectedIndex];
                           setState(() {
-                            _selectedDisplayValue = selectedOption['displayKey']!;
                             _selectedFilter = selectedOption['apiValue']!;
                             _showCustomDatePicker = (_selectedFilter == 'custom');
                           });

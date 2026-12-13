@@ -11,7 +11,7 @@ String milkHistoryModelToJson(MilkHistoryModel data) => json.encode(data.toJson(
 class MilkHistoryModel {
   bool? success;
   String? filterType;
-  int? count;
+  dynamic count;
   List<Datum>? data;
 
   MilkHistoryModel({
@@ -40,7 +40,7 @@ class Datum {
   String? date;
   String? time;
   String? slot;
-  int? liters;
+  dynamic liters;
   String? status;
   String? paymentStatus;
 

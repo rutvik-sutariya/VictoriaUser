@@ -1,5 +1,7 @@
 // upi_payment_screen.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get_utils/src/extensions/internacionalization.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../utils/app_colors.dart';
@@ -22,157 +24,169 @@ class UpiPaymentScreen extends StatefulWidget {
 }
 
 class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
-  String upiId = "7859828561-2@axl";
-  List<UpiApp> availableUpiApps = [];
-  bool isLoading = false;
+  static const MethodChannel _upiChannel = MethodChannel('upi_apps_channel');
 
-  // List of popular UPI apps with CORRECT URLs
+  final String upiId = "ID: 8866708866@icici";
+  final String payeeName = "Milk Vendor";
+
+  List<UpiApp> availableUpiApps = [];
+  bool isLoadingApps = true;
+  bool isLaunching = false;
+
   final List<UpiApp> allUpiApps = [
     UpiApp(
       name: "PhonePe",
       package: "com.phonepe.app",
-      scheme: "phonepe://",
       icon: Icons.phone_android,
     ),
     UpiApp(
       name: "Google Pay",
       package: "com.google.android.apps.nbu.paisa.user",
-      scheme: "gpay://",
       icon: Icons.account_balance_wallet,
     ),
     UpiApp(
       name: "Paytm",
       package: "net.one97.paytm",
-      scheme: "paytmmp://",
       icon: Icons.payment,
     ),
     UpiApp(
       name: "BHIM UPI",
       package: "in.org.npci.upiapp",
-      scheme: "bhim://",
       icon: Icons.mobile_friendly,
-    ),
-    UpiApp(
-      name: "Any UPI App",
-      package: "generic.upi",
-      scheme: "upi://",
-      icon: Icons.apps,
     ),
   ];
 
   @override
   void initState() {
     super.initState();
-    availableUpiApps = allUpiApps;
+    _loadInstalledUpiApps();
   }
 
-  /// ✅ Generate UPI payment URL (Standard UPI Format)
-  String get upiUrl {
-    return "upi://pay?pa=$upiId&pn=Milk%20Vendor&am=${widget.amount}&cu=INR&tn=Payment%20for%20${_getMonthName(widget.month)}%20${widget.year}";
-  }
+  Future<void> _loadInstalledUpiApps() async {
+    final candidatePackages = allUpiApps.map((app) => app.package).toList();
 
-  /// ✅ CORRECT METHOD: Launch UPI app with proper URL
-  Future<void> _launchUpiApp(UpiApp upiApp) async {
     try {
-      String url = upiUrl;
-
-      // For specific apps, use their custom scheme but same parameters
-      if (upiApp.name != "Any UPI App") {
-        // Replace upi:// with app specific scheme
-        url = url.replaceFirst("upi://", "${upiApp.scheme}pay/");
-      }
-
-      print("Trying to launch: $url"); // Debug
-
-      final Uri uri = Uri.parse(url);
-
-      bool launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
+      final result = await _upiChannel.invokeMethod<List<dynamic>>(
+        'getInstalledUpiPackages',
+        {'packages': candidatePackages},
       );
 
-      if (launched) {
-        _showPaymentInitiatedDialog(upiApp.name);
-      } else {
-        // If specific app fails, try generic UPI
-        await _launchGenericUpi();
-      }
-    } catch (e) {
-      print("Error: $e");
-      // Fallback to generic UPI
-      await _launchGenericUpi();
+      final installedSet = result?.whereType<String>().toSet() ?? <String>{};
+
+      if (!mounted) return;
+      setState(() {
+        availableUpiApps = allUpiApps
+            .where((app) => installedSet.contains(app.package))
+            .toList();
+        isLoadingApps = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        availableUpiApps = [];
+        isLoadingApps = false;
+      });
     }
   }
 
-  /// Launch generic UPI as fallback
-  Future<void> _launchGenericUpi() async {
-    try {
-      final Uri uri = Uri.parse(upiUrl);
-      bool launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-
-      if (launched) {
-        _showPaymentInitiatedDialog("UPI App");
-      } else {
-        _showErrorSnackbar("No UPI app found. Please install PhonePe, Google Pay, etc.");
-      }
-    } catch (e) {
-      _showErrorSnackbar("Please use QR code for payment.");
-    }
+  Uri _buildUpiUri({String? txnRef}) {
+    final note = "Payment for ${_getMonthName(widget.month)} ${widget.year}";
+    return Uri(
+      scheme: "upi",
+      host: "pay",
+      queryParameters: {
+        "pa": upiId,
+        "pn": payeeName,
+        "am": widget.amount,
+        "cu": "INR",
+        "tn": note,
+        if (txnRef != null) "tr": txnRef,
+      },
+    );
   }
 
-  /// Alternative: Direct UPI Intent (Most Reliable)
-  Future<void> _launchUpiIntent() async {
-    try {
-      // This is the most reliable UPI URL format
-      String url = "upi://pay?pa=$upiId&pn=Milk%20Vendor&am=${widget.amount}&cu=INR";
+  String get upiUrl => _buildUpiUri().toString();
 
-      final Uri uri = Uri.parse(url);
-      bool launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
+  Future<void> _launchUpi({UpiApp? upiApp}) async {
+    if (isLaunching) return;
+    setState(() => isLaunching = true);
+
+    final txnRef = "TXN${DateTime.now().millisecondsSinceEpoch}";
+    final uri = _buildUpiUri(txnRef: txnRef);
+
+    try {
+      bool launched = false;
+
+      if (upiApp != null) {
+        final nativeLaunched = await _upiChannel.invokeMethod<bool>(
+          'launchUpiWithPackage',
+          {
+            'url': uri.toString(),
+            'package': upiApp.package,
+          },
+        );
+        launched = nativeLaunched ?? false;
+      }
 
       if (!launched) {
-        _showErrorSnackbar("No UPI app found. Please install a UPI app.");
+        launched = await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+        );
       }
-    } catch (e) {
-      _showErrorSnackbar("Payment failed. Please use QR code.");
+
+      if (!mounted) return;
+
+      if (launched) {
+        _showPaymentLaunchedSnackbar(upiApp?.name ?? "UPI App");
+      } else {
+        _showErrorSnackbar(
+          "UPI app open nahi ho paya. Kripya QR code scan karke payment karein.",
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _showErrorSnackbar(
+        "Payment launch karne mein dikkat aayi. QR code se pay karein.",
+      );
+    } finally {
+      if (mounted) {
+        setState(() => isLaunching = false);
+      }
     }
   }
 
-  /// Show error message
+  void _copyUpiId() {
+    Clipboard.setData(ClipboardData(text: upiId));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("UPI ID copy ho gayi"),
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
   void _showErrorSnackbar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: Colors.red,
+        backgroundColor: Colors.red.shade700,
         behavior: SnackBarBehavior.floating,
-        duration: Duration(seconds: 4),
+        duration: const Duration(seconds: 4),
       ),
     );
   }
 
-  /// Show success dialog when payment is initiated
-  void _showPaymentInitiatedDialog(String appName) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text("Payment Initiated", style: TextStyle(color: AppColors.appPrimaryDarkColor)),
-        content: Text("$appName has been opened. Please complete the payment."),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text("OK", style: TextStyle(color: AppColors.appPrimaryDarkColor)),
-          ),
-        ],
+  void _showPaymentLaunchedSnackbar(String appName) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("$appName khul gaya hai. Payment poora karke wapas aayein."),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
       ),
     );
   }
-
-  // ================= UI PART =================
 
   @override
   Widget build(BuildContext context) {
@@ -180,7 +194,7 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
       backgroundColor: AppColors.appBgColor,
       appBar: AppBar(
         title: Text(
-          "UPI Payment",
+          "upiPaymentTitle".tr,
           style: AppTextStyle.medium18.copyWith(
             fontWeight: FontWeight.w600,
             color: AppColors.appPrimaryDarkColor,
@@ -198,14 +212,14 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
         child: Column(
           children: [
             _buildAmountCard(),
-            const SizedBox(height: 30),
+            const SizedBox(height: 24),
             _buildQrCodeSection(),
-            const SizedBox(height: 30),
+            const SizedBox(height: 24),
             _buildOrDivider(),
-            const SizedBox(height: 30),
+            const SizedBox(height: 24),
             _buildUpiAppsSection(),
             const SizedBox(height: 20),
-            _buildDirectUpiButton(), // Added direct UPI button
+            _buildDirectUpiButton(),
           ],
         ),
       ),
@@ -214,18 +228,19 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
 
   Widget _buildAmountCard() {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            AppColors.appPrimaryDarkColor.withOpacity(0.9),
+            AppColors.appPrimaryDarkColor.withValues(alpha: 0.9),
             AppColors.appPrimaryDarkColor,
           ],
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: AppColors.appPrimaryDarkColor.withOpacity(0.3),
+            color: AppColors.appPrimaryDarkColor.withValues(alpha: 0.3),
             blurRadius: 15,
             offset: const Offset(0, 4),
           ),
@@ -234,9 +249,10 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
       child: Column(
         children: [
           Text(
-            "Payable Amount",
-            style:
-            AppTextStyle.small16.copyWith(color: Colors.white.withOpacity(0.9)),
+            "payableAmount".tr,
+            style: AppTextStyle.small16.copyWith(
+              color: Colors.white.withValues(alpha: 0.9),
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -249,8 +265,9 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
           const SizedBox(height: 8),
           Text(
             "For ${_getMonthName(widget.month)} ${widget.year}",
-            style:
-            AppTextStyle.small14.copyWith(color: Colors.white.withOpacity(0.8)),
+            style: AppTextStyle.small14.copyWith(
+              color: Colors.white.withValues(alpha: 0.8),
+            ),
           ),
         ],
       ),
@@ -259,13 +276,14 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
 
   Widget _buildQrCodeSection() {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.appWhiteColor,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -274,7 +292,7 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
       child: Column(
         children: [
           Text(
-            "Scan QR Code to Pay",
+            "scanQrToPay".tr,
             style: AppTextStyle.medium18.copyWith(
               fontWeight: FontWeight.w600,
               color: AppColors.appPrimaryDarkColor,
@@ -295,11 +313,31 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
               backgroundColor: Colors.white,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                upiId,
+                style: AppTextStyle.small14.copyWith(
+                  color: Colors.grey.shade700,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              IconButton(
+                icon: Icon(
+                  Icons.copy,
+                  size: 18,
+                  color: AppColors.appPrimaryDarkColor,
+                ),
+                onPressed: _copyUpiId,
+                tooltip: "upiIdCopied".tr,
+              ),
+            ],
+          ),
           Text(
-            "Scan this QR code with any UPI app",
-            style:
-            AppTextStyle.small14.copyWith(color: Colors.grey.shade600),
+            "scanQrHint".tr,
+            style: AppTextStyle.small14.copyWith(color: Colors.grey.shade600),
             textAlign: TextAlign.center,
           ),
         ],
@@ -314,7 +352,7 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
-            "OR",
+            "or".tr,
             style: AppTextStyle.small14.copyWith(
               color: Colors.grey.shade600,
               fontWeight: FontWeight.w600,
@@ -328,13 +366,14 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
 
   Widget _buildUpiAppsSection() {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.appWhiteColor,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -344,7 +383,7 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Pay with UPI App",
+            "installedUpiApps".tr,
             style: AppTextStyle.medium18.copyWith(
               fontWeight: FontWeight.w600,
               color: AppColors.appPrimaryDarkColor,
@@ -352,38 +391,75 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            "Tap on your preferred UPI app to pay instantly",
-            style:
-            AppTextStyle.small14.copyWith(color: Colors.grey.shade600),
+            "installedUpiAppsSubtitle".tr,
+            style: AppTextStyle.small14.copyWith(color: Colors.grey.shade600),
           ),
           const SizedBox(height: 20),
-          _buildUpiAppsGrid(),
+          if (isLoadingApps)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else if (availableUpiApps.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.qr_code_2,
+                    size: 36,
+                    color: AppColors.appPrimaryDarkColor,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    "noUpiAppFound".tr,
+                    style: AppTextStyle.small14.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade800,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    "noUpiAppHint".tr,
+                    style: AppTextStyle.small12.copyWith(
+                      color: Colors.grey.shade600,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 16,
+                mainAxisSpacing: 16,
+                childAspectRatio: 0.9,
+              ),
+              itemCount: availableUpiApps.length,
+              itemBuilder: (context, index) =>
+                  _buildUpiAppCard(availableUpiApps[index]),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildUpiAppsGrid() {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-        childAspectRatio: 0.9,
-      ),
-      itemCount: availableUpiApps.length,
-      itemBuilder: (context, index) {
-        final upiApp = availableUpiApps[index];
-        return _buildUpiAppCard(upiApp);
-      },
-    );
-  }
-
   Widget _buildUpiAppCard(UpiApp upiApp) {
-    return GestureDetector(
-      onTap: () => _launchUpiApp(upiApp),
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: isLaunching ? null : () => _launchUpi(upiApp: upiApp),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
@@ -391,7 +467,7 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
           border: Border.all(color: Colors.grey.shade300),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -404,7 +480,7 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                color: AppColors.appPrimaryDarkColor.withOpacity(0.1),
+                color: AppColors.appPrimaryDarkColor.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -428,11 +504,11 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: AppColors.appPrimaryDarkColor.withOpacity(0.1),
+                color: AppColors.appPrimaryDarkColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                "Pay",
+                "pay".tr,
                 style: AppTextStyle.small12.copyWith(
                   color: AppColors.appPrimaryDarkColor,
                   fontWeight: FontWeight.w600,
@@ -445,21 +521,33 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
     );
   }
 
-  // NEW: Direct UPI Payment Button (Most Reliable)
   Widget _buildDirectUpiButton() {
-    return Container(
+    if (availableUpiApps.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return SizedBox(
       width: double.infinity,
       child: ElevatedButton(
-        onPressed: _launchUpiIntent,
+        onPressed: isLaunching ? null : () => _launchUpi(),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.appPrimaryDarkColor,
-          padding: EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
         ),
-        child: Text(
-          "Pay with Any UPI App",
+        child: isLaunching
+            ? const SizedBox(
+          height: 20,
+          width: 20,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: Colors.white,
+          ),
+        )
+            : Text(
+          "payWithAnyUpiApp".tr,
           style: AppTextStyle.small16.copyWith(
             color: Colors.white,
             fontWeight: FontWeight.w600,
@@ -470,7 +558,7 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
   }
 
   String _getMonthName(String monthNumber) {
-    final months = {
+    const months = {
       "1": "January",
       "2": "February",
       "3": "March",
@@ -482,23 +570,20 @@ class _UpiPaymentScreenState extends State<UpiPaymentScreen> {
       "9": "September",
       "10": "October",
       "11": "November",
-      "12": "December"
+      "12": "December",
     };
     return months[monthNumber] ?? "Month";
   }
 }
 
-/// Model for UPI app
 class UpiApp {
   final String name;
   final String package;
-  final String scheme;
   final IconData icon;
 
-  UpiApp({
+  const UpiApp({
     required this.name,
     required this.package,
-    required this.scheme,
     required this.icon,
   });
 }

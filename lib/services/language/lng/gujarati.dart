@@ -333,4 +333,22 @@ final Map<String, String> guIN = {
   'cannot_send_email': 'ઇમેઇલ મોકલી શકાતી નથી',
   'cannot_open_maps': 'મેપ્સ ખોલી શકાતા નથી',
 
+  'upiPaymentTitle': 'UPI પેમેન્ટ',
+  'payableAmount': 'ચૂકવવાની રકમ',
+  'forMonthYear': '{month} {year} માટે',
+  'scanQrToPay': 'ચૂકવવા માટે QR કોડ સ્કેન કરો',
+  'upiIdCopyTooltip': 'UPI ID કૉપી કરો',
+  'upiIdCopied': 'UPI ID કૉપી થઈ ગઈ',
+  'scanQrHint': 'કોઈપણ UPI એપ અથવા બીજા ફોનથી QR સ્કેન કરીને ચૂકવો',
+  'or': 'અથવા',
+  'installedUpiApps': 'ઇન્સ્ટોલ કરેલ UPI એપ્સ',
+  'installedUpiAppsSubtitle': 'તમારા ફોનમાં ઉપલબ્ધ UPI એપ્સ',
+  'noUpiAppFound': 'આ ફોનમાં કોઈ UPI એપ મળી નથી',
+  'noUpiAppHint': 'ઉપરનો QR કોડ સ્કેન કરો અથવા UPI ID કૉપી કરીને બીજા ડિવાઇસથી પેમેન્ટ કરો.',
+  'pay': 'ચૂકવો',
+  'payWithAnyUpiApp': 'કોઈપણ UPI એપથી ચૂકવો',
+  'paymentLaunched': '{appName} ખૂલી ગઈ છે. પેમેન્ટ પૂર્ણ કરીને પાછા આવો.',
+  'upiAppNotOpened': 'UPI એપ ખૂલી શકી નથી. કૃપા કરીને QR કોડ સ્કેન કરીને ચૂકવો.',
+  'paymentLaunchError': 'પેમેન્ટ શરૂ કરવામાં સમસ્યા આવી. કૃપા કરીને QR કોડથી ચૂકવો.',
+
 };

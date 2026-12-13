@@ -1,3 +1,4 @@
+/*
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:victoria_user/utils/app_colors.dart';
@@ -34,13 +35,17 @@ void commonDialog({
                 child: PrimaryButton(
                   text: cancelText,
                  color: AppColors.appErrorColor,
-                 onPressed: () => Get.back(),
+                 onPressed:  () {
+              Navigator.pop(context);
+            },
                 ),
               ),
               if (showCancelButton) const SizedBox(width: 16),
               Expanded(
                 child: PrimaryButton(
-                  onPressed: onPressed ?? () => Get.back(),
+                  onPressed: onPressed ??  () {
+              Navigator.pop(context);
+            },
                   text: confirmText,
 
                 ),
@@ -52,4 +57,4 @@ void commonDialog({
     ),
     barrierDismissible: false,
   );
-}
+}*/
