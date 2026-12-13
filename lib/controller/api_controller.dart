@@ -768,7 +768,6 @@ class ApiController extends GetxController {
 }
 /*
 import 'dart:convert';
-import 'dart:developer';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -776,11 +775,13 @@ import 'package:http/http.dart' as http;
 import 'package:victoria_user/global_variable.dart';
 import 'package:victoria_user/model/notification_model.dart';
 import 'package:victoria_user/model/payment_summary_model.dart';
+import 'package:victoria_user/services/audio_service.dart';
 import 'package:victoria_user/widget/app_snackbar.dart';
 import '../helper/routes_helper.dart';
 import '../main.dart';
 import '../model/contact_model.dart';
 import '../model/milk_history_model.dart';
+import '../model/milk_notes_model.dart';
 import '../model/month_summery_model.dart';
 import '../model/user_model.dart';
 import '../services/api_service/api_manager.dart';
@@ -805,7 +806,7 @@ class ApiController extends GetxController {
   final RxBool isNotificationLoading = false.obs;
   final RxBool isExportLoading = false.obs;
   final RxBool isMonthSummeryLoading = false.obs;
-  final RxBool isContactLoading = false.obs;
+  final RxBool isContactLoading = false.obs;  final RxBool isNotesLoading = false.obs;
 
   final RxString imageUrl = "".obs;
 
@@ -816,7 +817,7 @@ class ApiController extends GetxController {
   final Rx<NotificationModel> notificationDetails = NotificationModel().obs;
   final Rx<MonthSummeryModel> monthDetails = MonthSummeryModel().obs;
   final Rx<ContactModel> contactDetails = ContactModel().obs;
-
+  final Rx<MilkNotesModel> milkNotesDetails = MilkNotesModel().obs;
 
   // Login Api
   Future<void> login(BuildContext context, body) async {
@@ -825,7 +826,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.login,
-        headers: false,
+        
         body: body,
       );
       final jsonData = jsonDecode(response.body);
@@ -858,7 +859,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.getUser + Constant.userId.value,
-        headers: false,
+        
         body: {},
       );
       final jsonData = jsonDecode(response.body);
@@ -875,13 +876,60 @@ class ApiController extends GetxController {
     }
   }
 
+  // Get User
+  Future<void> resetSound(BuildContext context) async {
+    isUserLoading.value = true;
+    try {
+      final response = await ApiManager.instance.post(
+        endpoint: Config.resetSound,
+        
+        body: {'userId': Constant.userId.value},
+      );
+      final jsonData = jsonDecode(response.body);
+      print("Reset Sound :: $jsonData");
+      if (response.statusCode == 200) {
+      } else {
+        AppSnackbar.error(
+          context,
+          jsonData["message"] ?? "Unable to fetch user",
+        );
+      }
+    } catch (e) {
+      AppSnackbar.error(context, "Error");
+    } finally {
+      isUserLoading.value = false;
+    }
+  }
+
+  // Get User
+  Future<void> milkNotes(BuildContext context) async {
+    isNotesLoading.value = true;
+    try {
+      final response = await ApiManager.instance.get(
+        endpoint: Config.milkNotes,
+      );
+      print("milkNotes :: ${response.body}");
+      if (response.statusCode == 200) {
+        milkNotesDetails(milkNotesModelFromJson(response.body));
+        print("Milk Notes fetched successfully");
+      } else {
+        AppSnackbar.error(context, "Failed to load notes");
+      }
+    } catch (e) {
+      print("Error fetching milk notes: $e");
+      AppSnackbar.error(context, "Error loading notes");
+    } finally {
+      isNotesLoading.value = false;
+    }
+  }
+
   // Milk History
   Future<void> getMilkHistory(BuildContext context, body) async {
     isMilkHisLoading.value = true;
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.milkHistory,
-        headers: true,
+        
         body: body,
       );
       final jsonData = jsonDecode(response.body);
@@ -908,7 +956,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.cancelOrder,
-        headers: true,
+        
         body: body,
       );
       final jsonData = jsonDecode(response.body);
@@ -934,11 +982,11 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: "${Config.extraOrder}${Constant.userId.value}/extra",
-        headers: true,
+        
         body: body,
       );
       final jsonData = jsonDecode(response.body);
-
+      print("jsonData :: $jsonData");
       if (response.statusCode == 200) {
         AppSnackbar.success(context, "Extra milk added successfully");
       } else {
@@ -959,11 +1007,11 @@ class ApiController extends GetxController {
     isReducedMilkLoading.value = true;
     try {
       final response = await ApiManager.instance.post(
-        endpoint:
-            "${Config.extraOrder}${Constant.userId.value}/lessmilk-request",
-        headers: true,
+        endpoint: "${Config.lessMilk}${Constant.userId.value}/lessmilk-request",
+        
         body: body,
       );
+      print('Less Milk :: ${response.body}');
       final jsonData = jsonDecode(response.body);
 
       if (response.statusCode == 200) {
@@ -987,7 +1035,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.paymentSummery,
-        headers: true,
+        
         body: body,
       );
       final jsonData = jsonDecode(response.body);
@@ -1013,7 +1061,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.monthSummery,
-        headers: true,
+        
         body: {"userId": Constant.userId.value},
       );
       final jsonData = jsonDecode(response.body);
@@ -1039,7 +1087,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.get(
         endpoint: Config.employee,
-        headers: true,
+        
       );
 
       final jsonData = jsonDecode(response.body);
@@ -1075,13 +1123,17 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.notification + Constant.userId.value,
-        headers: true,
+        
         body: {},
       );
       final jsonData = jsonDecode(response.body);
       print("Notification :: ${response.body}");
       if (response.statusCode == 200) {
         notificationDetails(notificationModelFromJson(response.body));
+        if (jsonData['sound'] == true) {
+          AudioService().playClick();
+          resetSound(context);
+        }
       } else {
         AppSnackbar.error(context, jsonData["message"] ?? "Unable to order");
       }
@@ -1098,7 +1150,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.get(
         endpoint: Config.contactUs,
-        headers: false,
+        
       );
       final jsonData = jsonDecode(response.body);
       print("Contact Us :: ${response.body}");
@@ -1125,10 +1177,7 @@ class ApiController extends GetxController {
     } catch (e) {
       if (Get.context != null && Get.context!.mounted) {
         ScaffoldMessenger.of(Get.context!).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: Colors.red,
-          ),
+          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
         );
       } else {
         Get.snackbar(
@@ -1182,7 +1231,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.cashPayment,
-        headers: true,
+        
         body: body,
       );
 
@@ -1217,7 +1266,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.upiPayment,
-        headers: true,
+        
         body: body,
       );
 

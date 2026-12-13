@@ -6,6 +6,7 @@ class Config {
   static String milkHistory = '/api/milk/milk-history';
   static String cancelOrder = '/api/milk/cancel-order';
   static String extraOrder = '/api/users/';
+  static String lessMilk = '/api/milk/';
   static String paymentSummery = '/api/milk/payment-summery';
   static String employee = '/api/employee/get-employee';
   static String pendingMonth = '/api/get-pending-month';
@@ -15,5 +16,7 @@ class Config {
   static String milkExportPdf = '/api/milk/milk-history?export=pdf';
   static String monthSummery = '/api/milk/get-pending-month-summery';
   static String contactUs = '/api/contact-us/get-contact';
+  static String resetSound = '/api/milk/reset-sound';
+  static String milkNotes = '/api/important-notes';
 
 }
