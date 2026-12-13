@@ -95,7 +95,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.login,
-        headers: false,
+        
         body: body,
       );
 
@@ -145,7 +145,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.getUser + Constant.userId.value,
-        headers: false,
+        
         body: {},
       );
 
@@ -174,7 +174,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.milkHistory,
-        headers: true,
+        
         body: body,
       );
 
@@ -205,7 +205,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.cancelOrder,
-        headers: true,
+        
         body: body,
       );
 
@@ -245,7 +245,7 @@ class ApiController extends GetxController {
       final response = await ApiManager.instance.post(
         endpoint:
         '${Config.extraOrder}${Constant.userId.value}/extra',
-        headers: true,
+        
         body: body,
       );
 
@@ -285,7 +285,7 @@ class ApiController extends GetxController {
       final response = await ApiManager.instance.post(
         endpoint:
         '${Config.extraOrder}${Constant.userId.value}/lessmilk-request',
-        headers: true,
+        
         body: body,
       );
 
@@ -324,7 +324,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.paymentSummery,
-        headers: true,
+        
         body: body,
       );
 
@@ -362,7 +362,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.monthSummery,
-        headers: true,
+        
         body: {
           'userId': Constant.userId.value,
         },
@@ -402,7 +402,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.get(
         endpoint: Config.employee,
-        headers: true,
+        
       );
 
       _printApiResponse(
@@ -446,7 +446,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.notification + Constant.userId.value,
-        headers: true,
+        
         body: {},
       );
 
@@ -484,7 +484,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.get(
         endpoint: Config.contactUs,
-        headers: false,
+        
       );
 
       _printApiResponse(
@@ -609,7 +609,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.cashPayment,
-        headers: true,
+        
         body: body,
       );
 
@@ -666,7 +666,7 @@ class ApiController extends GetxController {
     try {
       final response = await ApiManager.instance.post(
         endpoint: Config.upiPayment,
-        headers: true,
+        
         body: body,
       );
 
